@@ -34,13 +34,16 @@
     "rss": [
       "http://export.arxiv.org/api/query?search_query=cat:cs.GR&sortBy=submittedDate&sortOrder=descending&max_results=30",
       "http://export.arxiv.org/api/query?search_query=all:%22isogeometric%22+OR+all:%22B-spline%22+OR+all:%22NURBS%22+OR+all:%22parametric+surface%22&sortBy=submittedDate&sortOrder=descending&max_results=15",
+      "http://export.arxiv.org/api/query?search_query=all:%22Coons%22+OR+all:%22Bezier%22+OR+all:%22shape+parameter%22+OR+all:%22surface+fairing%22&sortBy=submittedDate&sortOrder=descending&max_results=15",
       "https://www.sciencedaily.com/rss/computers_math/computer_science.xml"
     ],
     "bing_queries": [
       "参数曲面 样条 B样条 NURBS 曲面建模 几何设计",
       "parametric surface B-spline NURBS CAGD isogeometric analysis",
+      "Coons patch Bezier surface shape parameter fairing G1 continuity",
       "computer aided geometric design spline surface new method"
     ],
+    "profile": "用户研究方向：计算机图形学/CAGD。本人三篇 SCI：SQ-Coons 曲面(Applied Sciences 2019)、基于形状参数的汽车造型 CAD(Frontiers of Computer Science 2020)、扩展 SQ-Coons 曲面与汽车曲面光顺(Mathematical Problems in Engineering 2020)。关注 CE-Bézier/Coons 类参数曲面、形状可调参数、G1 连续、参数化模板、汽车曲面光顺与造型相似度。推送时优先这类，而非泛泛的图形学新闻。",
     "curated_links": [
       {"name": "arXiv cs.GR", "url": "https://arxiv.org/list/cs.GR/recent"},
       {"name": "CAGD 期刊", "url": "https://www.sciencedirect.com/journal/computer-aided-geometric-design"},
