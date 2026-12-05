@@ -1,0 +1,16 @@
+[
+  {
+    "id": "metro-documentary",
+    "title": "纪录片《Metro：微软最大胆的设计》",
+    "queries": [
+      "Microsoft Metro design language documentary",
+      "Metro UI design history Windows Phone"
+    ],
+    "links": [
+      {"name": "Everything we know about Metro", "url": "https://davidvkimball.com/posts/everything-we-know-about-microsofts-metro-design-language"},
+      {"name": "纪录片视频", "url": "https://www.youtube.com/watch?v=MYyyhAhHgT8"}
+    ],
+    "note": "用户对设计史 / UI 设计语言的演变感兴趣",
+    "added": "2026-12-05"
+  }
+]
