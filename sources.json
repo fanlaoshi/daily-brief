@@ -1,0 +1,25 @@
+{
+  "design": {
+    "rss": [
+      "https://www.dezeen.com/feed/",
+      "https://feeds2.feedburner.com/itsnicethat/SlXC",
+      "https://www.smashingmagazine.com/feed/",
+      "https://www.nngroup.com/feed/rss/"
+    ],
+    "bing_queries": [
+      "设计 趋势 UI UX 品牌 包装 2026",
+      "design architecture product UX trend"
+    ]
+  },
+  "tech": {
+    "rss": [
+      "https://www.technologyreview.com/feed/",
+      "https://www.nature.com/nature.rss",
+      "https://36kr.com/feed"
+    ],
+    "bing_queries": [
+      "人工智能 量子计算 太空 材料 科学突破",
+      "AI quantum computing space science breakthrough"
+    ]
+  }
+}
