@@ -36,11 +36,22 @@ def cutoff_for(category):
     days = SOURCES.get(category, {}).get("days", 1.5)
     return NOW_UTC - dt.timedelta(days=days)
 
-SECTION_LABELS = {"design": "设计", "tech": "科技", "research": "研究前沿 · 参数曲线曲面"}
+SECTION_LABELS = {
+    "design": "设计",
+    "tech": "科技",
+    "research": "研究前沿 · 参数曲线曲面",
+    "interests": "我的关注 · 持续追踪",
+}
+RESEARCH_PROFILE = SOURCES.get("research", {}).get("profile", "")
 SECTION_INTRO = {
     "design": "今日设计动态：建筑、品牌、交互与视觉文化里有味道的东西。",
     "tech": "今日科技动态：基础科学、前沿技术与 AI 研究的重要进展。",
-    "research": "研究方向：计算机图形学中的参数曲线曲面（CAGD / 样条 / 等几何分析）。除最新论文外，末尾附常用期刊、会议与学者入口，便于拓展视野。",
+    "research": (
+        "研究方向：计算机图形学中的参数曲线曲面（CAGD / 样条 / 等几何分析）。"
+        + (RESEARCH_PROFILE if RESEARCH_PROFILE else "")
+        + " 末尾附常用期刊、会议入口，便于拓展视野。"
+    ),
+    "interests": "你标记过感兴趣的主题，这里持续追踪它们的最新进展。想加新的？直接告诉我。",
 }
 ITEMS_PER_SECTION = 10
 PER_SOURCE_CAP = 3  # no single source may dominate
@@ -187,6 +198,29 @@ def fetch_curated(url: str, category: str):
     return items
 
 
+def load_interests():
+    path = ROOT / "interests.json"
+    if not path.exists():
+        return []
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"[warn] interests.json failed: {exc}")
+        return []
+
+
+def fetch_interest(item, per_interest=3):
+    """Track one user-marked interest via Bing News search."""
+    items = []
+    for query in item.get("queries", []):
+        items.extend(fetch_bing(query, "interests"))
+    selected = select_balanced(items, per_interest, per_interest)
+    for it in selected:
+        it["interest_id"] = item.get("id", "")
+        it["interest_title"] = item.get("title", "")
+    return selected
+
+
 def select_balanced(items, limit: int = ITEMS_PER_SECTION, cap: int = PER_SOURCE_CAP):
     """Round-robin across sources so no single source dominates."""
     by_source = {}
@@ -318,7 +352,26 @@ def render_curated(category, links):
     return f'      <p class="curated"><strong>常用入口：</strong>{rows}</p>'
 
 
-def build_html(sections, curated):
+def render_interest_block(interest, items):
+    links = " · ".join(
+        f'<a href="{html.escape(l["url"])}" target="_blank" rel="noopener">{html.escape(l["name"])}</a>'
+        for l in interest.get("links", [])
+    )
+    fixed = f'<p class="curated"><strong>资料：</strong>{links}</p>' if links else ""
+    heading = f'    <div class="interest"><h3>◎ {html.escape(interest.get("title", ""))}</h3>{fixed}'
+    if items:
+        rows = "".join(
+            f'<li><a href="{html.escape(it["link"])}" target="_blank" rel="noopener">{html.escape(it.get("title_zh") or it["title"])}</a>'
+            f'<span class="meta"> · {html.escape(it["source"])}</span></li>'
+            for it in items
+        )
+        heading += f'<ul>{rows}</ul>'
+    else:
+        heading += '<p class="meta">今日暂无新进展。</p>'
+    return heading + "</div>"
+
+
+def build_html(sections, curated, interests=[]):
     body = []
     for key, items in sections.items():
         body.append(f"    <section><h2>{SECTION_LABELS[key]}</h2>")
@@ -329,6 +382,18 @@ def build_html(sections, curated):
         body.append(render_curated(key, curated.get(key, [])))
         body.append("    </section>")
     sections_html = "\n".join(body)
+
+    interest_blocks = []
+    for interest, items in interests:
+        interest_blocks.append(render_interest_block(interest, items))
+    interests_html = ""
+    if interest_blocks:
+        interests_html = (
+            '    <section><h2>我的关注 · 持续追踪</h2>'
+            f'      <p class="intro">{html.escape(SECTION_INTRO["interests"])}</p>'
+            + "\n".join(interest_blocks)
+            + "    </section>"
+        )
     archive_dates = sorted(
         [p.stem for p in ARCHIVE.glob("*.html")], reverse=True
     )
@@ -360,6 +425,10 @@ def build_html(sections, curated):
   .summary {{ margin: 0; color: #333; }}
   .original {{ margin: 8px 0 0; color: #aaa; font-size: 12px; }}
   .curated {{ margin: 18px 0 0; font-size: 14px; color: #555; }}
+  .interest {{ margin: 20px 0; padding: 16px 18px; background: #fff8f2; border-left: 3px solid #e07b39; border-radius: 6px; }}
+  .interest h3 {{ margin: 0 0 8px; font-size: 15px; }}
+  .interest ul {{ margin: 10px 0 0; padding-left: 20px; }}
+  .interest li {{ margin-bottom: 6px; }}
   .archive {{ margin-top: 40px; padding: 16px 18px; background: #fafafa; border-radius: 8px; }}
   .archive ul {{ margin: 10px 0 0; padding-left: 20px; columns: 2; }}
   footer {{ margin-top: 32px; color: #999; font-size: 12px; }}
@@ -370,6 +439,7 @@ def build_html(sections, curated):
   <p class="date">{DATE_STR} · 每天 09:00 自动更新</p>
   <nav><a href="index.html">今日</a><a href="archive.html">往期归档</a></nav>
 {sections_html}
+{interests_html}
   <div class="archive"><strong>往期归档</strong>
     <ul>
 {archive_html}
@@ -427,7 +497,13 @@ def main():
         sections[category] = selected
         curated[category] = config.get("curated_links", [])
 
-    page = build_html(sections, curated)
+    interest_pairs = []
+    for interest in load_interests():
+        found = fetch_interest(interest)
+        summarize(found)
+        interest_pairs.append((interest, found))
+
+    page = build_html(sections, curated, interest_pairs)
     (SITE / "index.html").write_text(page, encoding="utf-8")
     (ARCHIVE / f"{DATE_STR}.html").write_text(page, encoding="utf-8")
     (SITE / "archive.html").write_text(build_archive_index(), encoding="utf-8")
