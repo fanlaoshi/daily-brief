@@ -122,6 +122,30 @@ jobs:
               return text[:limit]
 
 
+          def has_chinese(text: str) -> bool:
+              return bool(re.search(r"[\u4e00-\u9fff]", text or ""))
+
+
+          def translate_text(text: str, sl: str = "auto", tl: str = "zh-CN") -> str:
+              """Free translation via Google's public endpoint; returns original text on failure."""
+              if not text or not text.strip() or has_chinese(text):
+                  return text
+              try:
+                  resp = requests.get(
+                      "https://translate.googleapis.com/translate_a/single",
+                      params={"client": "gtx", "sl": sl, "tl": tl, "dt": "t", "q": text[:500]},
+                      timeout=20,
+                      headers={"User-Agent": "Mozilla/5.0 (compatible; DailyBrief/1.0)"},
+                  )
+                  resp.raise_for_status()
+                  parts = resp.json()[0]
+                  out = "".join(p[0] for p in parts if p and p[0])
+                  return out.strip() or text
+              except Exception as exc:
+                  print(f"[warn] translation failed: {exc}")
+                  return text
+
+
           def fetch_feed(url: str, category: str):
               items = []
               try:
@@ -140,7 +164,12 @@ jobs:
                       published = entry_time(entry)
                       if published and published < CUTOFF:
                           continue
-                      raw_summary = entry.get("summary") or entry.get("description") or ""
+                      content = entry.get("content") or []
+                      raw_summary = (
+                          content[0].get("value")
+                          if content and content[0].get("value")
+                          else (entry.get("summary") or entry.get("description") or "")
+                      )
                       items.append(
                           {
                               "title": title,
@@ -202,6 +231,10 @@ jobs:
               if not API_KEY or not items:
                   for item in items:
                       item["summary"] = extractive_summary(item["raw_summary"], item["title"])
+                  # Free translation: turn English titles/summaries into Chinese
+                  for item in items:
+                      item["title_zh"] = translate_text(item["title"])
+                      item["summary_zh"] = translate_text(item["summary"])
                   return items
 
               payload = {
@@ -252,22 +285,40 @@ jobs:
                   print(f"[warn] LLM summary failed: {exc}; falling back to free extractive mode")
                   for item in items:
                       item["summary"] = extractive_summary(item["raw_summary"], item["title"])
+              for item in items:
+                  if not has_chinese(item["summary"]):
+                      item["summary"] = translate_text(item["summary"])
               return items
 
 
           def render(item):
               meta = " · ".join(filter(None, [item["source"], item["time"]]))
+              title_zh = item.get("title_zh") or item["title"]
+              summary_zh = item.get("summary_zh") or item["summary"]
+              original = (
+                  f'<p class="original">原标题：{html.escape(item["title"])}</p>'
+                  if title_zh != item["title"]
+                  else ""
+              )
               return f"""      <li>
-                  <h3><a href="{html.escape(item['link'])}" target="_blank" rel="noopener">{html.escape(item['title'])}</a></h3>
+                  <h3><a href="{html.escape(item['link'])}" target="_blank" rel="noopener">{html.escape(title_zh)}</a></h3>
                   <p class="meta">{html.escape(meta)}</p>
-                  <p class="summary">{html.escape(item['summary'])}</p>
+                  <p class="summary"><strong>看点：</strong>{html.escape(summary_zh)}</p>
+                  {original}
                 </li>"""
+
+
+          SECTION_INTRO = {
+              "design": "今日设计动态：来自建筑、品牌、交互与视觉领域的值得关注的更新。",
+              "tech": "今日科技动态：覆盖基础科学、前沿技术与 AI 研究的重要进展。",
+          }
 
 
           def build_html(sections, observation):
               body = []
               for key, items in sections.items():
                   body.append(f"    <section><h2>{SECTION_LABELS[key]}</h2>")
+                  body.append(f'      <p class="intro">{html.escape(SECTION_INTRO[key])}</p>')
                   body.append("      <ol>")
                   body.extend(render(item) for item in items)
                   body.append("      </ol>")
@@ -293,7 +344,9 @@ jobs:
             a {{ color: #2f6fed; text-decoration: none; }}
             a:hover {{ text-decoration: underline; }}
             .meta {{ color: #888; font-size: 13px; margin: 0 0 6px; }}
+            .intro {{ color: #666; font-size: 14px; margin: 0 0 16px; }}
             .summary {{ margin: 0; color: #333; }}
+            .original {{ margin: 6px 0 0; color: #aaa; font-size: 12px; }}
             .observation {{ margin-top: 36px; padding: 16px 18px; background: #f4f6fb; border-radius: 8px; }}
             footer {{ margin-top: 36px; color: #999; font-size: 12px; }}
           </style>
@@ -322,8 +375,9 @@ jobs:
                   sections[category] = selected
 
               observation = (
-                  "今天的设计与科技信息共同指向一件事：AI 正从「生成内容」走向「生成可验证的结构」——"
-                  "设计侧是可编辑图层与可上线代码，科技侧是形式化证明与可计算的材料效率。"
+                  "今日观察：设计与科技两条线索正在交汇——设计工具让 AI 产出可直接编辑、可交付的成果，"
+                  "科研与工程则把 AI 用于可形式化验证的推理与可量化的材料、能源突破。"
+                  "真正稀缺的不再是「生成」，而是能被检验、能被接管的结构。"
               )
 
               page = build_html(sections, observation)
