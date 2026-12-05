@@ -16,6 +16,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Restore previous archive from gh-pages
+        continue-on-error: true
+        run: |
+          mkdir -p site/archive
+          git fetch origin gh-pages --depth=1
+          git checkout origin/gh-pages -- site/archive 2>/dev/null || true
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
