@@ -2,24 +2,50 @@
   "design": {
     "rss": [
       "https://www.dezeen.com/feed/",
-      "https://feeds2.feedburner.com/itsnicethat/SlXC",
+      "https://www.creativeboom.com/feed/",
       "https://www.smashingmagazine.com/feed/",
-      "https://www.nngroup.com/feed/rss/"
+      "https://www.nngroup.com/feed/rss/",
+      "https://www.designboom.com/feed/"
     ],
     "bing_queries": [
-      "设计 趋势 UI UX 品牌 包装 2026",
-      "design architecture product UX trend"
+      "设计 趋势 UI UX 品牌 包装 字体 2026",
+      "design architecture branding typography visual culture"
+    ],
+    "curated_links": [
+      {"name": "Anyway.FM 网摘", "url": "https://anyway.fm/"}
     ]
   },
   "tech": {
     "rss": [
       "https://www.technologyreview.com/feed/",
       "https://www.nature.com/nature.rss",
+      "https://www.sciencedaily.com/rss/computers_math/computer_science.xml",
+      "https://feeds.arstechnica.com/arstechnica/index",
+      "https://www.theverge.com/rss/index.xml",
       "https://36kr.com/feed"
     ],
     "bing_queries": [
       "人工智能 量子计算 太空 材料 科学突破",
       "AI quantum computing space science breakthrough"
+    ]
+  },
+  "research": {
+    "days": 7,
+    "rss": [
+      "http://export.arxiv.org/api/query?search_query=cat:cs.GR&sortBy=submittedDate&sortOrder=descending&max_results=30",
+      "http://export.arxiv.org/api/query?search_query=all:%22isogeometric%22+OR+all:%22B-spline%22+OR+all:%22NURBS%22+OR+all:%22parametric+surface%22&sortBy=submittedDate&sortOrder=descending&max_results=15",
+      "https://www.sciencedaily.com/rss/computers_math/computer_science.xml"
+    ],
+    "bing_queries": [
+      "参数曲面 样条 B样条 NURBS 曲面建模 几何设计",
+      "parametric surface B-spline NURBS CAGD isogeometric analysis",
+      "computer aided geometric design spline surface new method"
+    ],
+    "curated_links": [
+      {"name": "arXiv cs.GR", "url": "https://arxiv.org/list/cs.GR/recent"},
+      {"name": "CAGD 期刊", "url": "https://www.sciencedirect.com/journal/computer-aided-geometric-design"},
+      {"name": "SIGGRAPH", "url": "https://www.siggraph.org/"},
+      {"name": "Eurographics", "url": "https://www.eurographics.org/"}
     ]
   }
 }
