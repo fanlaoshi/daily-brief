@@ -12,5 +12,18 @@
     ],
     "note": "用户对设计史 / UI 设计语言的演变感兴趣",
     "added": "2026-12-05"
+  },
+  {
+    "id": "anyway-fm-taste",
+    "title": "Anyway.FM 的选品口味",
+    "queries": [
+      "site:anyway.fm 设计 老文档 字体 界面",
+      "vintage UI design style guide typography industrial design"
+    ],
+    "links": [
+      {"name": "Anyway.FM", "url": "https://anyway.fm/"}
+    ],
+    "note": "用户明确喜欢 anyway.fm 的选品风格：设计史、老宣传册、字体、有故事的产品细节",
+    "added": "2026-12-05"
   }
 ]
