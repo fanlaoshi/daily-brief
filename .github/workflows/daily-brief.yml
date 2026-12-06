@@ -5,8 +5,8 @@ on:
     # UTC 01:10 = Asia/Shanghai 09:10 (avoid top-of-hour load drops)
     - cron: '10 1 * * *'
   workflow_dispatch:
-
-  push:/r/n    branches: [main]
+  push:
+    branches: [main]
 
 permissions:
   contents: write
