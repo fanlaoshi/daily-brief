@@ -3,8 +3,9 @@ name: Daily Design & Tech Brief
 on:
   schedule:
     # UTC 01:00 = Asia/Shanghai 09:00
-    - cron: '0 1 * * *'
-  workflow_dispatch:
+    - cron: '10 1 * * *'
+  workflow_dispatch:
+  push:/r/n    branches: [main]
 
 permissions:
   contents: write
