@@ -21,9 +21,11 @@ jobs:
       - name: Restore previous archive from gh-pages
         continue-on-error: true
         run: |
-          mkdir -p site/archive
           git fetch origin gh-pages --depth=1
-          git checkout origin/gh-pages -- site/archive 2>/dev/null || true
+          rm -rf site/archive archive
+          git checkout origin/gh-pages -- archive 2>/dev/null || true
+          if [ -d archive ]; then mv archive site/archive; fi
+          mkdir -p site/archive
 
       - name: Set up Python
         uses: actions/setup-python@v5
