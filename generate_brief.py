@@ -33,7 +33,7 @@ DATE_STR = NOW_UTC.astimezone(dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%
 
 def cutoff_for(category):
     """Research moves slower (and arXiv is quiet on weekends) — give it a wider window."""
-    days = SOURCES.get(category, {}).get("days", 1.5)
+    days = SOURCES.get(category, {}).get("days", 3)
     return NOW_UTC - dt.timedelta(days=days)
 
 SECTION_LABELS = {
@@ -221,7 +221,31 @@ def fetch_interest(item, per_interest=3):
     return selected
 
 
-def select_balanced(items, limit: int = ITEMS_PER_SECTION, cap: int = PER_SOURCE_CAP):
+def normalize_link(url: str) -> str:
+    """Canonical URL for cross-day de-dup: strip scheme, query, fragment, trailing slash."""
+    u = html.unescape(url or "").split("?")[0].split("#")[0].rstrip("/").lower()
+    u = re.sub(r"^https?://(www\.)?", "", u)
+    return u
+
+
+def load_seen_links() -> set:
+    """Collect article links from all previous local archives (not today's)."""
+    seen = set()
+    for path in sorted(ARCHIVE.glob("*.html")):
+        if path.stem == DATE_STR:  # exclude today so re-runs can regenerate
+            continue
+        try:
+            page = path.read_text(encoding="utf-8")
+        except Exception:
+            continue
+        for m in re.finditer(r'<h3>\s*<a href="([^"]+)"', page):
+            seen.add(normalize_link(m.group(1)))
+        for m in re.finditer(r'<li>\s*<a href="([^"]+)"', page):
+            seen.add(normalize_link(m.group(1)))
+    return seen
+
+
+def select_balanced(items, limit: int = ITEMS_PER_SECTION, cap: int = PER_SOURCE_CAP, seen_links: set = None):
     """Round-robin across sources so no single source dominates."""
     by_source = {}
     for item in items:
@@ -239,12 +263,12 @@ def select_balanced(items, limit: int = ITEMS_PER_SECTION, cap: int = PER_SOURCE
 
     sources = list(by_source.keys())
     out, idx = [], 0
-    seen_links = set()
+    seen_links = set(seen_links or set())
     while len(out) < limit and sources:
         src = sources[idx % len(sources)]
         if by_source[src]:
             it = by_source[src].pop(0)
-            lk = it["link"].split("?")[0]
+            lk = normalize_link(it["link"])
             if lk not in seen_links:
                 seen_links.add(lk)
                 out.append(it)
@@ -484,6 +508,8 @@ def build_archive_index():
 
 def main():
     sections, curated = {}, {}
+    seen_links = load_seen_links()
+    print(f"[dedup] {len(seen_links)} previously seen links from {len(list(ARCHIVE.glob('*.html')))} archives")
     for category, config in SOURCES.items():
         items = []
         for url in config.get("rss", []):
@@ -492,7 +518,7 @@ def main():
             items.extend(fetch_bing(query, category))
         for link in config.get("curated_links", []):
             items.extend(fetch_curated(link["url"], category))
-        selected = select_balanced(items, ITEMS_PER_SECTION, PER_SOURCE_CAP)
+        selected = select_balanced(items, ITEMS_PER_SECTION, PER_SOURCE_CAP, seen_links)
         summarize(selected)
         sections[category] = selected
         curated[category] = config.get("curated_links", [])
