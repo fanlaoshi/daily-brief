@@ -25,8 +25,8 @@ ARCHIVE.mkdir(exist_ok=True)
 
 SOURCES = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
 API_KEY = os.getenv("LLM_API_KEY", "").strip()
-BASE_URL = os.getenv("LLM_BASE_URL", "https://api.deepseek.com/v1").rstrip("/")
-MODEL = os.getenv("LLM_MODEL", "deepseek-chat").strip() or "deepseek-chat"
+BASE_URL = os.getenv("LLM_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/")
+MODEL = os.getenv("LLM_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
 NOW_UTC = dt.datetime.now(dt.timezone.utc)
 DATE_STR = NOW_UTC.astimezone(dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d")
 
@@ -301,29 +301,42 @@ def extractive_summary(raw: str, title: str) -> str:
     return out or text[:240]
 
 
+def free_summarize(items):
+    """Zero-Key fallback: machine translate title + extractive summary."""
+    for item in items:
+        item["summary"] = extractive_summary(item["raw_summary"], item["title"])
+        item["title_zh"] = translate_text(item["title"])
+        if not has_chinese(item["summary"]):
+            item["summary"] = translate_text(item["summary"])
+        item["summary_zh"] = item["summary"]
+    return items
+
+
 def summarize(items):
     if not API_KEY or not items:
-        for item in items:
-            item["summary"] = extractive_summary(item["raw_summary"], item["title"])
-            item["title_zh"] = translate_text(item["title"])
-            item["summary_zh"] = translate_text(item["summary"])
-        return items
+        return free_summarize(items)
 
+    system_prompt = (
+        "你是一位有品味的中文科技与设计编辑，风格参考 anyway.fm："
+        "不写新闻腔、不做字面直译，而是替读者判断「这条为什么值得点开」。\n"
+        "对每条输入产出两项：\n"
+        "1. title：一个吸引人、有信息量的中文标题（15-28字）。"
+        "抓住这条最反直觉、最有趣或最重要的点，可适度口语化，但不要标题党、不要夸大。\n"
+        "2. summary：一段中文看点（80-150字），交代关键细节、背景脉络和值得看的理由，"
+        "有自己的判断，不要复述原文、不要「本文介绍了」这类套话。\n"
+        "严格只输出JSON数组：[{\"id\":0,\"title\":\"...\",\"summary\":\"...\"}]，不要任何多余文字。"
+    )
     payload = {
         "model": MODEL,
         "messages": [
-            {"role": "system", "content": (
-                "你是中文简报编辑。对每条输入写一段中文摘要（100-200字），"
-                "说明是什么、关键细节、为什么值得看，风格像 anyway.fm 那样有观点、有背景。"
-                "只输出JSON数组 [{\"id\":0,\"summary\":\"...\"}]，不要其他文字。"
-            )},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": json.dumps(
                 [{"id": i, "title": it["title"], "source": it["source"],
-                  "raw": it["raw_summary"][:600]} for i, it in enumerate(items)],
+                  "raw": it["raw_summary"][:700]} for i, it in enumerate(items)],
                 ensure_ascii=False,
             )},
         ],
-        "temperature": 0.3,
+        "temperature": 0.5,
     }
     try:
         resp = requests.post(
@@ -335,18 +348,18 @@ def summarize(items):
         content = resp.json()["choices"][0]["message"]["content"].strip().strip("`")
         if content.lower().startswith("json"):
             content = content[4:].strip()
-        mapping = {r["id"]: r["summary"] for r in json.loads(content)}
+        mapping = {r["id"]: r for r in json.loads(content)}
         for i, item in enumerate(items):
-            item["summary"] = mapping.get(i, extractive_summary(item["raw_summary"], item["title"]))
+            r = mapping.get(i, {})
+            item["title_zh"] = r.get("title") or translate_text(item["title"])
+            item["summary"] = r.get("summary") or extractive_summary(item["raw_summary"], item["title"])
+            if not has_chinese(item["summary"]):
+                item["summary"] = translate_text(item["summary"])
+            item["summary_zh"] = item["summary"]
+        print(f"[llm] rewrote {len(items)} items with model {MODEL}")
     except Exception as exc:
         print(f"[warn] LLM summary failed: {exc}; falling back to free mode")
-        for item in items:
-            item["summary"] = extractive_summary(item["raw_summary"], item["title"])
-    for item in items:
-        item["title_zh"] = translate_text(item["title"])
-        if not has_chinese(item["summary"]):
-            item["summary"] = translate_text(item["summary"])
-        item["summary_zh"] = item["summary"]
+        free_summarize(items)
     return items
 
 
